@@ -86,6 +86,26 @@ ENV BUN_INSTALL="/tmp/bun"
 ENV BUN_INSTALL_CACHE_DIR="/tmp/bun/cache"
 ENV PATH="/tmp/bun/bin:${PATH}"
 
+############# ripgrep #############
+
+ARG RIPGREP_VERSION=15.1.0
+RUN wget -O /tmp/rg.tar.gz https://github.com/BurntSushi/ripgrep/releases/download/${RIPGREP_VERSION}/ripgrep-${RIPGREP_VERSION}-x86_64-unknown-linux-musl.tar.gz && \
+    tar -C /tmp -xzf /tmp/rg.tar.gz && \
+    mv /tmp/ripgrep-${RIPGREP_VERSION}-x86_64-unknown-linux-musl/rg /usr/local/bin/rg && \
+    rm -rf /tmp/rg.tar.gz /tmp/ripgrep-${RIPGREP_VERSION}-x86_64-unknown-linux-musl
+
+############# uv #############
+
+ARG UV_VERSION=0.13.9
+RUN wget -O /tmp/uv.tar.gz https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/uv-x86_64-unknown-linux-musl.tar.gz && \
+    tar -C /tmp -xzf /tmp/uv.tar.gz && \
+    mv /tmp/uv-x86_64-unknown-linux-musl/uv /tmp/uv-x86_64-unknown-linux-musl/uvx /usr/local/bin/ && \
+    rm -rf /tmp/uv.tar.gz /tmp/uv-x86_64-unknown-linux-musl
+
+ENV UV_CACHE_DIR="/tmp/uv/cache"
+ENV UV_TOOL_DIR="/tmp/uv/tools"
+ENV UV_PYTHON_INSTALL_DIR="/tmp/uv/python"
+
 COPY --chmod=755 entrypoint.sh /usr/local/bin/entrypoint.sh
 
 WORKDIR /workspace

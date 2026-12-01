@@ -454,7 +454,7 @@ SANDBOX WRAPPER FLAGS
 EOF
 fi
 
-exec podman run -it --rm \
+exec podman run -it --rm --init \
   --name "${AGENT}-sandbox-$$" \
   --cap-drop=ALL \
   --cap-add=CAP_NET_ADMIN \
@@ -463,7 +463,7 @@ exec podman run -it --rm \
   --userns=keep-id:uid=1000,gid=1000 \
   --read-only \
   -v /tmp \
-  --pids-limit=200 \
+  --pids-limit=2048 \
   --memory=4g \
   --cpus=4 \
   --sysctl net.ipv6.conf.all.disable_ipv6=1 \
