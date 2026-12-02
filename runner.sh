@@ -204,6 +204,15 @@ if [ ! -f "$RULES_RW" ]; then
 EOF
 fi
 
+# per-launch generated files, so parallel containers don't overwrite each other's
+# bind-mounted rules/settings. $$ stays alive while podman runs, so prune exited runs.
+RUN_DIR="${SCRIPT_DIR}/state/run/$$"
+for d in "${SCRIPT_DIR}"/state/run/*/; do
+  [ -d "$d" ] || continue
+  kill -0 "$(basename -- "$d")" 2>/dev/null || rm -rf -- "$d"
+done
+mkdir -p "$RUN_DIR"
+
 PODMAN_MOUNTS=()
 MOUNTED_GIT_DIRS=()
 
@@ -369,7 +378,7 @@ for spec in "${EXTRA_MOUNT_SPECS[@]}"; do
 done
 
 if [ ${#EXTRA_MOUNT_SPECS[@]} -gt 0 ]; then
-  ACTIVE_RULES="${SCRIPT_DIR}/state/RULES_DYNAMIC.md"
+  ACTIVE_RULES="${RUN_DIR}/RULES_DYNAMIC.md"
   WRITABLE_LIST=$(printf '%s, ' "${WRITABLE_PATHS[@]}")
   WRITABLE_LIST="${WRITABLE_LIST%, }"
   MOUNT_LIST=$(printf '%s, ' "${EXTRA_MOUNT_DESC[@]}")
@@ -392,7 +401,7 @@ PODMAN_MOUNTS+=("-v" "${ACTIVE_RULES}:/tmp/RULES.md:ro,z")
 AGENT_FLAGS=("-e" "AGENT=${AGENT}")
 if [ "$AGENT" = "claude" ]; then
   PODMAN_MOUNTS+=("-v" "${ACTIVE_RULES}:/etc/claude-code/CLAUDE.md:ro,z")
-  CLAUDE_DYNAMIC_SETTINGS="${SCRIPT_DIR}/state/CLAUDE_MANAGED_SETTINGS.json"
+  CLAUDE_DYNAMIC_SETTINGS="${RUN_DIR}/CLAUDE_MANAGED_SETTINGS.json"
   JSON_DIRS="\"/mnt\", \"/tmp\""
   for dir in "${MOUNTED_TARGETS[@]}"; do
     if [ "$dir" != "/workspace" ]; then
@@ -454,7 +463,7 @@ SANDBOX WRAPPER FLAGS
 EOF
 fi
 
-exec podman run -it --rm --init \
+podman run -it --rm --init \
   --name "${AGENT}-sandbox-$$" \
   --cap-drop=ALL \
   --cap-add=CAP_NET_ADMIN \
@@ -474,3 +483,11 @@ exec podman run -it --rm --init \
   "${PODMAN_MOUNTS[@]}" \
   --env-file="${SCRIPT_DIR}/.env" \
   "${AGENT}-sandbox" "${ARGS[@]}"
+status=$?
+
+# restore the terminal in case the agent died without undoing its modes
+# (mouse tracking, kitty keyboard, bracketed paste, focus events, alt screen, hidden cursor)
+printf '\e[?1000l\e[?1002l\e[?1003l\e[?1006l\e[?1015l\e[<u\e[>4;0m\e[?2004l\e[?1004l\e[?1049l\e[?25h'
+stty sane 2>/dev/null
+
+exit $status
