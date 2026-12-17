@@ -16,6 +16,7 @@ RUN microdnf update -y && \
     libcap \
     gcc \
     lld \
+    jq \
     && \
     microdnf clean all
 
@@ -29,7 +30,7 @@ RUN useradd -m -s /bin/bash opencode-user && \
 
 ############# go #############
 
-ARG GO_VERSION=go1.27.4
+ARG GO_VERSION=go1.27.5
 RUN wget -P /tmp https://go.dev/dl/${GO_VERSION}.linux-amd64.tar.gz && \
     rm -rf /usr/local/go && \
     tar -C /usr/local -xzf /tmp/${GO_VERSION}.linux-amd64.tar.gz && \
@@ -57,7 +58,7 @@ ENV ZIG_GLOBAL_CACHE_DIR="/tmp/zig-global-cache"
 
 ############# rust #############
 
-ARG RUST_VERSION=1.100.0
+ARG RUST_VERSION=1.100.1
 ENV RUSTUP_HOME="/usr/local/rustup"
 RUN export CARGO_HOME="/usr/local/cargo" && \
     wget -qO- https://sh.rustup.rs | sh -s -- -y --no-modify-path --default-toolchain ${RUST_VERSION} && \
@@ -71,7 +72,7 @@ ENV PATH="/tmp/cargo/bin:/usr/local/cargo/bin:${PATH}"
 
 ############# bun #############
 
-ARG BUN_VERSION=1.4.4
+ARG BUN_VERSION=1.4.5
 RUN wget -O /tmp/bun.zip https://github.com/oven-sh/bun/releases/download/bun-v${BUN_VERSION}/bun-linux-x64.zip && \
     rm -rf /usr/local/bun && \
     mkdir /tmp/bun-extract && \
@@ -85,6 +86,18 @@ RUN wget -O /tmp/bun.zip https://github.com/oven-sh/bun/releases/download/bun-v$
 ENV BUN_INSTALL="/tmp/bun"
 ENV BUN_INSTALL_CACHE_DIR="/tmp/bun/cache"
 ENV PATH="/tmp/bun/bin:${PATH}"
+
+############# node #############
+
+ARG NODE_VERSION=v26.15.0
+RUN wget -O /tmp/node.tar.xz https://nodejs.org/dist/${NODE_VERSION}/node-${NODE_VERSION}-linux-x64.tar.xz && \
+    rm -rf /usr/local/node && \
+    mkdir /usr/local/node && \
+    tar -C /usr/local/node --strip-components=1 -xf /tmp/node.tar.xz && \
+    rm /tmp/node.tar.xz
+
+ENV NPM_CONFIG_CACHE="/tmp/npm/cache"
+ENV PATH="/usr/local/node/bin:${PATH}"
 
 ############# ripgrep #############
 
@@ -115,7 +128,7 @@ WORKDIR /workspace
 FROM base AS opencode
 
 # Releases: https://github.com/anomalyco/opencode/tags
-ARG OPENCODE_VERSION=2.3.2
+ARG OPENCODE_VERSION=2.5.1
 RUN wget -O /tmp/install https://opencode.ai/v2/install && \
     HOME=/opt/opencode bash /tmp/install --version ${OPENCODE_VERSION} && \
     chmod 755 /opt/opencode/.opencode/bin/opencode && \
@@ -132,7 +145,7 @@ ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
 FROM base AS claude
 
 # Releases: https://downloads.claude.ai/claude-code-releases/latest
-ARG CLAUDE_VERSION=2.1.327
+ARG CLAUDE_VERSION=2.1.351
 RUN mkdir -p /opt/claude/bin /home/opencode-user/.local/bin /home/opencode-user/.claude /home/opencode-user/.config /etc/claude-code && \
     wget -O /opt/claude/bin/claude https://downloads.claude.ai/claude-code-releases/${CLAUDE_VERSION}/linux-x64/claude && \
     chmod 755 /opt/claude/bin/claude && \
